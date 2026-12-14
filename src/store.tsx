@@ -1,11 +1,12 @@
+import { clearPhotos } from './photos';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { cardById } from './content/cards';
 import { fx } from './feedback';
 import { adaptLevel, isoDate, levelFor } from './program';
+import { childLimit, effectiveAccess, type Access } from './access';
 import type { AppState, ChildProfile, Lang, Settings, SessionLog } from './types';
 
 const KEY = 'shuaq:v1';
-export const MAX_CHILDREN = 2;
 
 export const defaultSettings = (uiLang: Lang = 'kk'): Settings => ({
   uiLang,
@@ -38,6 +39,8 @@ interface Store {
   state: AppState;
   lang: Lang;
   child: ChildProfile | null;
+  /** Действующий доступ (на бете у всех Plus). */
+  access: Access;
   setSettings: (p: Partial<Settings>) => void;
   giveConsent: () => void;
   addChild: (c: Omit<ChildProfile, 'id' | 'levels' | 'log' | 'createdAt'>) => void;
@@ -64,15 +67,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const child = state.children.find((c) => c.id === state.activeChildId) ?? state.children[0] ?? null;
     const patchChild = (id: string, f: (c: ChildProfile) => ChildProfile) =>
       setState((s) => ({ ...s, children: s.children.map((c) => (c.id === id ? f(c) : c)) }));
+    const access = effectiveAccess(state.access);
     return {
       state,
       lang: state.settings.uiLang,
       child,
+      access,
       setSettings: (p) => setState((s) => ({ ...s, settings: { ...s.settings, ...p } })),
       giveConsent: () => setState((s) => ({ ...s, consentAt: new Date().toISOString() })),
       addChild: (c) =>
         setState((s) => {
-          if (s.children.length >= MAX_CHILDREN) return s;
+          if (s.children.length >= childLimit(effectiveAccess(s.access))) return s;
           const id = Math.random().toString(36).slice(2, 10);
           const nc: ChildProfile = { ...c, id, levels: {}, log: [], createdAt: new Date().toISOString() };
           return { ...s, children: [...s.children, nc], activeChildId: id };
@@ -92,6 +97,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       wipe: () => {
         localStorage.removeItem(KEY);
+        clearPhotos(); // свои фото тоже удаляются вместе со всеми данными
         setState(empty());
       },
     };

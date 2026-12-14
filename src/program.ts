@@ -47,7 +47,7 @@ export const isoDate = (d: Date): string => {
 const dayIndex = (date: string) => Math.floor(Date.parse(date) / 86400000);
 
 /** Карточки, которые можно ставить в ежедневную программу (без уроков и опросников). */
-const playable = (c: Card) => c.type !== 'lesson' && c.id !== 'SR06';
+export const playable = (c: Card) => c.type !== 'lesson' && c.id !== 'SR06';
 
 function lastDone(log: SessionLog[], id: string): string {
   for (let k = log.length - 1; k >= 0; k--) if (log[k].cardId === id) return log[k].date;
@@ -57,9 +57,10 @@ function lastDone(log: SessionLog[], id: string): string {
 /**
  * План на день: разминка → 1–2 основные карточки по выбранным направлениям → задание «в жизни».
  * Детерминирован по дате, чтобы план не менялся при перезагрузке; давно не повторявшиеся карточки идут первыми.
+ * `allowed` — какие карточки доступны (без Plus только бесплатные: рутина не упирается в оплату).
  */
-export function dailyPlan(child: ChildProfile, cards: Card[], date: string): string[] {
-  const pool = cards.filter((c) => playable(c) && fitsAge(c, child.ageGroup));
+export function dailyPlan(child: ChildProfile, cards: Card[], date: string, allowed: (c: Card) => boolean = () => true): string[] {
+  const pool = cards.filter((c) => playable(c) && fitsAge(c, child.ageGroup) && allowed(c));
   const day = dayIndex(date);
   const warmups = pool.filter((c) => c.dir === 'SR' && (c.engine === 'G10' || c.engine === 'G12' || c.id === 'SR13'));
   const warm = warmups.length ? warmups[day % warmups.length] : undefined;

@@ -1,168 +1,187 @@
 import { useState } from 'react';
-import { CARDS, cardById } from '../content/cards';
 import { hasVoice } from '../feedback';
-import { DIR_ICONS, DIR_NAMES, levelName, t } from '../i18n';
-import { isoDate, levelFor, sessionsByDay } from '../program';
-import { MAX_CHILDREN, useStore } from '../store';
-import { DIRS, type AgeGroup, type Lang } from '../types';
+import { DIR_NAMES, t, tp, type UIKey } from '../i18n';
+import { BETA_ALL_OPEN, childLimit, isPlus, type Access } from '../access';
+import { ALWAYS_FREE, COMPARE } from '../content/plus';
+import { useStore } from '../store';
+import { Icon } from '../ui/Icon';
+import { Mark, Section, Segmented, Toggle, TopBar } from '../ui/kit';
+import type { AgeGroup, Lang } from '../types';
+import { initialOf } from './Main';
 import { downloadReminder } from './reminder';
 
-export function Progress() {
-  const { lang, child } = useStore();
-  if (!child) return null;
-  const today = isoDate(new Date());
-  const days = sessionsByDay(child.log, today, 30);
-  const peak = Math.max(1, ...days.map((d) => d.count));
-  const total = days.reduce((s, d) => s + d.count, 0);
-  const doneCards = new Set(child.log.filter((s) => !s.stoppedEarly).map((s) => s.cardId));
-  const tried = CARDS.filter((c) => c.type !== 'lesson' && child.log.some((s) => s.cardId === c.id));
+const ddmm = (iso: string) => iso.slice(5).split('-').reverse().join('.');
 
-  return (
-    <main className="screen">
-      <h1>{t(lang, 'progress')}</h1>
-      {child.log.length === 0 ? <p className="muted">{t(lang, 'noData')}</p> : (
-        <>
-          <section className="card-box">
-            <h2>{t(lang, 'sessions30')}: {total}</h2>
-            <div className="bars" role="img" aria-label={`${t(lang, 'sessions30')}: ${total}`}>
-              {days.map((d) => (
-                <span key={d.date} className={d.date === today ? 'today' : ''} title={`${d.date}: ${d.count}`}>
-                  <i style={{ height: `${(d.count / peak) * 100}%` }} />
-                </span>
-              ))}
-            </div>
-            <div className="bars-axis"><span>{days[0].date.slice(5).split('-').reverse().join('.')}</span><span>{today.slice(5).split('-').reverse().join('.')}</span></div>
-          </section>
 
-          <section className="card-box">
-            <h2>{t(lang, 'cardsDone')}: {doneCards.size} / {CARDS.length}</h2>
-            <h3>{t(lang, 'byDir')}</h3>
-            <ul className="dir-list">
-              {DIRS.map((d) => {
-                const all = CARDS.filter((c) => c.dir === d);
-                const n = all.filter((c) => doneCards.has(c.id)).length;
-                return (
-                  <li key={d}>
-                    <span>{DIR_ICONS[d]} {DIR_NAMES[d][lang]}</span>
-                    <span className="meter"><i style={{ width: `${(n / all.length) * 100}%` }} /></span>
-                    <b>{n}/{all.length}</b>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+const SPEECH: Record<string, UIKey> = { none: 'speechNone', words: 'speechWords', phrases: 'speechPhrases', fluent: 'speechFluent' };
 
-          {tried.length > 0 && (
-            <section className="card-box">
-              <h3>{t(lang, 'levelsNow')}</h3>
-              <ul className="dir-list">
-                {tried.map((c) => (
-                  <li key={c.id}><span>{c.title[lang]}</span><b>{levelName(lang, levelFor(child, cardById(c.id)!))}</b></li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
-      )}
-    </main>
-  );
-}
-
-export function Settings({ onAddChild, onPlus }: { onAddChild: () => void; onPlus: () => void }) {
-  const { lang, state, child, setSettings, updateChild, setActiveChild, wipe } = useStore();
+export function Profile({ onAddChild, onEdit, onPlus, onTools, onHelp }: { onAddChild: () => void; onEdit: () => void; onPlus: () => void; onTools: () => void; onHelp: () => void }) {
+  const { lang, state, child, setSettings, updateChild, setActiveChild, wipe, access } = useStore();
+  const limit = childLimit(access);
+  const canAdd = state.children.length < limit;
   const s = state.settings;
   const [confirm, setConfirm] = useState(false);
-  const langBtns = (v: Lang, set: (l: Lang) => void) => (
-    <div className="seg">
-      <button className={v === 'kk' ? 'sel' : ''} onClick={() => set('kk')}>Қазақша</button>
-      <button className={v === 'ru' ? 'sel' : ''} onClick={() => set('ru')}>Русский</button>
-    </div>
-  );
   const childLang = child?.childLang ?? lang;
+  const langOpts: [Lang, string][] = [['kk', 'Қазақша'], ['ru', 'Русский']];
 
   return (
     <main className="screen">
-      <h1>{t(lang, 'settings')}</h1>
+      <h1 style={{ paddingTop: 10 }}>{t(lang, 'profile')}</h1>
 
-      <section className="card-box">
-        <div className="set-row"><span>{t(lang, 'uiLang')}</span>{langBtns(s.uiLang, (l) => setSettings({ uiLang: l }))}</div>
-        {child && <div className="set-row"><span>{t(lang, 'childLang')}</span>{langBtns(child.childLang, (l) => updateChild(child.id, { childLang: l }))}</div>}
-        {child && (
-          <div className="set-row">
-            <span>{t(lang, 'ageGroup')}</span>
-            <div className="seg">
-              {(['3-5', '6-8', '9-12'] as AgeGroup[]).map((g) => (
-                <button key={g} className={child.ageGroup === g ? 'sel' : ''} onClick={() => updateChild(child.id, { ageGroup: g })}>{g.replace('-', '–')}</button>
-              ))}
+      {child && (
+        <div className="group" style={{ marginTop: 12 }}>
+          <div className="kid">
+            <span className="avatar big">{initialOf(child)}</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h1>{child.name.trim() || t(lang, 'childNoName')}</h1>
+              <small>{tp(lang, 'ageYears', { age: child.ageGroup.replace('-', '–') })}</small>
             </div>
           </div>
-        )}
-      </section>
-
-      <section className="card-box">
-        <label className="set-row"><span>{t(lang, 'sound')}</span><input type="checkbox" checked={s.sound} onChange={(e) => setSettings({ sound: e.target.checked })} /></label>
-        <label className="set-row"><span>{t(lang, 'voice')}</span><input type="checkbox" checked={s.speech} onChange={(e) => setSettings({ speech: e.target.checked })} /></label>
-        {!hasVoice(childLang) && <p className="note">{t(lang, 'voiceNote')}</p>}
-        <label className="set-row"><span>{t(lang, 'reduceMotion')}</span><input type="checkbox" checked={s.reduceMotion} onChange={(e) => setSettings({ reduceMotion: e.target.checked })} /></label>
-        <div className="set-row">
-          <span>{t(lang, 'sessionLimit')}</span>
-          <div className="seg">
-            {([10, 15, 20] as const).map((m) => (
-              <button key={m} className={s.sessionLimitMin === m ? 'sel' : ''} onClick={() => setSettings({ sessionLimitMin: m })}>{m} {t(lang, 'minutes')}</button>
+          <div className="facts" style={{ borderTop: 'none' }}>
+            <span>{t(lang, SPEECH[child.speech])}</span>
+            {child.focus.map((d) => <span key={d}>{DIR_NAMES[d][lang]}</span>)}
+          </div>
+          <div className="kids-switch" style={{ borderTop: 'none' }}>
+            {state.children.length > 1 && state.children.map((c, k) => (
+              <button key={c.id} className={child.id === c.id ? 'sel' : ''} onClick={() => setActiveChild(c.id)} aria-pressed={child.id === c.id}>
+                <span className="avatar">{initialOf(c)}</span>{c.name.trim() || `#${k + 1}`}
+              </button>
             ))}
+            {/* лимит детей — «момент нужды» Plus: кнопка ведёт на страницу Plus, а не исчезает */}
+            <button className="add" onClick={canAdd ? onAddChild : onPlus}>
+              <Icon name={canAdd ? 'plus' : 'lock'} size={18} />{t(lang, 'addChild')}{!canAdd && <span className="plus-tag locked">Plus</span>}
+            </button>
           </div>
+          <button className="row-item" onClick={onEdit}>
+            <span className="row-ic"><Icon name="edit" size={20} /></span>
+            <span className="row-main">{t(lang, 'editProfile')}<small>{t(lang, 'editProfileHint')}</small></span>
+            <Icon name="chevron" size={20} />
+          </button>
         </div>
-        <div className="set-row">
-          <span>{t(lang, 'reminder')}</span>
-          <div className="row">
-            <input className="input time" type="time" value={s.reminderTime} onChange={(e) => setSettings({ reminderTime: e.target.value })} />
-            <button className="btn small" onClick={() => downloadReminder(lang, s.reminderTime)}>📅</button>
+      )}
+
+      <Section title={t(lang, 'sectionSession')}>
+        <Toggle icon="sound" label={t(lang, 'sound')} hint={t(lang, 'soundHint')} checked={s.sound} onChange={(v) => setSettings({ sound: v })} />
+        <Toggle icon="voice" label={t(lang, 'voice')} hint={hasVoice(childLang) ? t(lang, 'voiceHint') : t(lang, 'voiceNote')} checked={s.speech} onChange={(v) => setSettings({ speech: v })} />
+        <Toggle icon="motion" label={t(lang, 'reduceMotion')} hint={t(lang, 'motionHint')} checked={s.reduceMotion} onChange={(v) => setSettings({ reduceMotion: v })} />
+        <div className="row-item col">
+          <span className="row-ic"><Icon name="clock" size={20} /></span>
+          <span className="row-main">{t(lang, 'sessionLimit')}<small>{t(lang, 'limitHint')}</small></span>
+          <Segmented value={s.sessionLimitMin} onChange={(m) => setSettings({ sessionLimitMin: m })} options={([10, 15, 20] as const).map((m) => [m, `${m} ${t(lang, 'minutes')}`])} />
+        </div>
+        <div className="row-item">
+          <span className="row-ic"><Icon name="bell" size={20} /></span>
+          <span className="row-main">{t(lang, 'reminder')}</span>
+          <input className="input time" type="time" value={s.reminderTime} onChange={(e) => setSettings({ reminderTime: e.target.value })} aria-label={t(lang, 'reminder')} />
+          <button className="icon-btn" onClick={() => downloadReminder(lang, s.reminderTime)} aria-label={t(lang, 'addToCalendar')}><Icon name="calendar" size={20} /></button>
+        </div>
+      </Section>
+
+      <Section title={t(lang, 'sectionLang')}>
+        <div className="row-item col">
+          <span className="row-ic"><Icon name="globe" size={20} /></span>
+          <span className="row-main">{t(lang, 'uiLang')}</span>
+          <Segmented<Lang> value={s.uiLang} onChange={(l) => setSettings({ uiLang: l })} options={langOpts} />
+        </div>
+        {child && (
+          <div className="row-item col">
+            <span className="row-ic"><Icon name="voice" size={20} /></span>
+            <span className="row-main">{t(lang, 'childLang')}</span>
+            <Segmented<Lang> value={child.childLang} onChange={(l) => updateChild(child.id, { childLang: l })} options={langOpts} />
           </div>
-        </div>
-      </section>
+        )}
+        {child && (
+          <div className="row-item col">
+            <span className="row-ic"><Icon name="profile" size={20} /></span>
+            <span className="row-main">{t(lang, 'ageGroup')}</span>
+            <Segmented<AgeGroup> value={child.ageGroup} onChange={(g) => updateChild(child.id, { ageGroup: g })} options={(['3-5', '6-8', '9-12'] as AgeGroup[]).map((g) => [g, g.replace('-', '–')])} />
+          </div>
+        )}
+      </Section>
 
-      <section className="card-box">
-        <h3>{t(lang, 'children')}</h3>
-        <div className="seg wrap">
-          {state.children.map((c, k) => (
-            <button key={c.id} className={child?.id === c.id ? 'sel' : ''} onClick={() => setActiveChild(c.id)}>{c.name || `#${k + 1}`}</button>
-          ))}
-        </div>
-        {state.children.length < MAX_CHILDREN
-          ? <button className="btn" onClick={onAddChild}>+ {t(lang, 'addChild')}</button>
-          : <p className="muted">{t(lang, 'maxChildren')}</p>}
-      </section>
-
-      <section className="card-box">
-        <button className="btn" onClick={onPlus}>⭐ {t(lang, 'subscription')}</button>
-      </section>
-
-      <section className="card-box">
-        <p className="muted">{t(lang, 'privacy')}</p>
-        <button className={`btn danger ${confirm ? 'armed' : ''}`} onClick={() => (confirm ? wipe() : setConfirm(true))}>
-          {confirm ? t(lang, 'deleteConfirm') : t(lang, 'deleteAll')}
+      <Section>
+        <button className="row-item" onClick={onHelp}>
+          <span className="row-ic"><Icon name="book" size={20} /></span>
+          <span className="row-main">{t(lang, 'helpTitle')}<small>{t(lang, 'helpHint')}</small></span>
+          <Icon name="chevron" size={20} />
         </button>
-      </section>
-      <p className="muted center small">Shuaq · beta 0.1 · {t(lang, 'disclaimer')}</p>
+        <button className="row-item" onClick={onTools}>
+          <span className="row-ic"><Icon name="home" size={20} /></span>
+          <span className="row-main">{t(lang, 'homeTools')}<small>{t(lang, 'homeToolsHint')}</small></span>
+          <Icon name="chevron" size={20} />
+        </button>
+        <button className="row-item" onClick={onPlus}>
+          <span className="row-ic" style={{ background: 'var(--sun-soft)', color: '#9a6a12' }}><Icon name="star" size={20} /></span>
+          <span className="row-main">Shuaq Plus<small>{plusStatus(lang, access)}</small></span>
+          <Icon name="chevron" size={20} />
+        </button>
+      </Section>
+
+      <Section title={t(lang, 'sectionData')}>
+        <div className="row-item">
+          <span className="row-ic"><Icon name="shield" size={20} /></span>
+          <span className="row-main"><small style={{ color: 'var(--ink)' }}>{t(lang, 'privacy')}</small></span>
+        </div>
+        <button className="row-item danger" onClick={() => (confirm ? wipe() : setConfirm(true))}>
+          <span className="row-ic"><Icon name="trash" size={20} /></span>
+          <span className="row-main">{confirm ? t(lang, 'deleteConfirm') : t(lang, 'deleteAll')}</span>
+        </button>
+      </Section>
+      <p className="foot-meta">Shuaq beta 0.2<br />{t(lang, 'disclaimer')}<br />{t(lang, 'creditsPics')}</p>
     </main>
   );
 }
 
+/** Строка статуса Plus для профиля. */
+function plusStatus(lang: Lang, a: Access): string {
+  if (BETA_ALL_OPEN) return t(lang, 'openInBetaLong');
+  if (!isPlus(a)) return t(lang, 'statusFree');
+  return a.until ? tp(lang, 'statusPlusUntil', { date: ddmm(a.until.slice(0, 10)) }) : t(lang, 'statusPlus');
+}
+
+const WAITLIST_URL: string | undefined = import.meta.env?.VITE_PLUS_WAITLIST_URL || undefined;
+
 export function Plus({ onBack }: { onBack: () => void }) {
-  const { lang } = useStore();
+  const { lang, access } = useStore();
+  const active = isPlus(access);
   return (
     <main className="screen">
-      <button className="btn ghost back" onClick={onBack}>← {t(lang, 'back')}</button>
+      <TopBar onBack={onBack} backLabel={t(lang, 'back')} />
       <div className="plus-hero">
-        <span className="big-e">⭐</span>
+        <Mark size={72} />
         <h1>{t(lang, 'plusTitle')}</h1>
-        <p>{t(lang, 'plusText')}</p>
+        <p className="muted">{t(lang, 'plusFormula')}</p>
       </div>
-      <section className="card-box">
-        <div className="price-row"><span>{t(lang, 'priceMonth')}</span><button className="btn" disabled>{t(lang, 'payInDev')}</button></div>
-        <div className="price-row"><span>{t(lang, 'priceYear')}</span><button className="btn" disabled>{t(lang, 'payInDev')}</button></div>
-      </section>
-      <p className="note">🛠️ <b>{t(lang, 'payInDev')}.</b> {t(lang, 'payInDevText')}</p>
+
+      {BETA_ALL_OPEN
+        ? <p className="note ok"><Icon name="heart" size={18} /><span><b>{t(lang, 'openInBetaLong')}.</b> {t(lang, 'payInDevText')}</span></p>
+        : active && <p className="note ok"><Icon name="check" size={18} /><span>{plusStatus(lang, access)}</span></p>}
+
+      <Section title={t(lang, 'compareTitle')}>
+        <div className="cmp-head"><span /><span>{t(lang, 'cmpFree')}</span><span>Plus</span></div>
+        {COMPARE.map((r) => (
+          <div className="cmp-row" key={r.title.ru}>
+            <div className="cmp-title"><span className="row-ic"><Icon name={r.icon} size={18} /></span>{r.title[lang]}</div>
+            <div className="cmp-free">{r.free ? r.free[lang] : <span className="dash">—</span>}</div>
+            <div className="cmp-plus">{r.plus[lang]}{r.soon && <span className="badge sun">{t(lang, 'soon')}</span>}</div>
+          </div>
+        ))}
+      </Section>
+
+      <Section title={t(lang, 'alwaysFreeTitle')}>
+        <ul className="perks">
+          {ALWAYS_FREE.map((x) => <li key={x.ru}><Icon name="shield" size={20} />{x[lang]}</li>)}
+        </ul>
+      </Section>
+
+      <Section title={t(lang, 'pricesTitle')}>
+        <div className="price-row"><span>{t(lang, 'priceMonth')}</span><button className="btn small" disabled>{t(lang, 'payInDev')}</button></div>
+        <div className="price-row"><span>{t(lang, 'priceYear')}</span><button className="btn small" disabled>{t(lang, 'payInDev')}</button></div>
+      </Section>
+      {WAITLIST_URL && (
+        <a className="btn primary big" href={WAITLIST_URL} target="_blank" rel="noopener noreferrer"><Icon name="bell" size={20} />{t(lang, 'wantPlus')}</a>
+      )}
+      <p className="foot-meta">{t(lang, 'plusHonest')}</p>
     </main>
   );
 }

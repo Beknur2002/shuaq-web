@@ -1,6 +1,8 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { speak } from '../feedback';
 import { LEX, type WordKey } from '../lexicon';
+import { Emoji } from '../ui/Emoji';
+import { Icon } from '../ui/Icon';
 import type { L10n, Lang } from '../types';
 
 /** Картинка в задании: эмодзи из словаря, произвольный эмодзи, цветная фигура или сцена с предлогом. */
@@ -64,8 +66,8 @@ function Scene({ scene, px }: { scene: NonNullable<Visual['scene']>; px: number 
   };
   return (
     <div style={{ position: 'relative', width: px, height: px * 1.25 }}>
-      <span style={{ position: 'absolute', bottom: '8%', left: '50%', transform: 'translateX(-50%)', fontSize: f, zIndex: 1 }}>{box}</span>
-      <span style={{ position: 'absolute', fontSize: f * 0.55, ...pos[scene] }}>{ball}</span>
+      <span style={{ position: 'absolute', bottom: '8%', left: '50%', transform: 'translateX(-50%)', fontSize: f, zIndex: 1, lineHeight: 1 }}><Emoji e={box} /></span>
+      <span style={{ position: 'absolute', fontSize: f * 0.55, lineHeight: 1, ...pos[scene] }}><Emoji e={ball} /></span>
     </div>
   );
 }
@@ -84,7 +86,7 @@ export function Pic({ v, px = 72, lang, showLabel }: { v: Visual; px?: number; l
         className={v.silhouette ? 'silhouette' : undefined}
         style={{ fontSize: n > 1 ? size * 0.42 : size * 0.8, lineHeight: 1.05, display: 'inline-flex', flexWrap: 'wrap', justifyContent: 'center', maxWidth: size * 1.6 }}
       >
-        {Array.from({ length: n }, (_, i) => <span key={i}>{e}</span>)}
+        {Array.from({ length: n }, (_, i) => <Emoji key={i} e={e} />)}
       </span>
     );
   }
@@ -105,7 +107,7 @@ export function Prompt({ text, lang }: { text: string; lang: Lang }) {
   return (
     <div className="prompt">
       <span>{text}</span>
-      <button className="icon-btn" aria-label="🔊" onClick={() => speak(text, lang)}>🔊</button>
+      <button className="icon-btn" aria-label={lang === 'kk' ? 'Тыңдау' : 'Послушать'} onClick={() => speak(text, lang)}><Icon name="sound" size={22} /></button>
     </div>
   );
 }

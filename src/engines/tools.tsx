@@ -4,6 +4,9 @@ import { t } from '../i18n';
 import { LEX, type WordKey } from '../lexicon';
 import type { EngineProps, L10n } from '../types';
 import { Dots, Prompt } from './common';
+import { Pic } from '../ui/Pic';
+import { Emoji } from '../ui/Emoji';
+import { Icon } from '../ui/Icon';
 
 /* ───────────── T01 Коммуникатор ───────────── */
 
@@ -20,7 +23,7 @@ export function Communicator({ config, lang, onDone }: EngineProps<CommConfig>) 
       <Prompt text={config.prompt[lang]} lang={lang} />
       {sel && (
         <div className="comm-big" onClick={() => speak(LEX[sel][lang], lang)}>
-          <span>{LEX[sel].e}</span>
+          <Pic w={sel} />
           <strong>{LEX[sel][lang]}</strong>
         </div>
       )}
@@ -35,7 +38,7 @@ export function Communicator({ config, lang, onDone }: EngineProps<CommConfig>) 
               speak(LEX[w][lang], lang);
             }}
           >
-            <span className="comm-e">{LEX[w].e}</span>
+            <Pic w={w} className="comm-e" />
             <span className="comm-t">{LEX[w][lang]}</span>
           </button>
         ))}
@@ -61,11 +64,11 @@ export function Story({ config, lang, onDone }: EngineProps<StoryConfig>) {
   return (
     <div className="engine story">
       <Dots total={config.pages.length} done={i + 1} />
-      <div className="story-pic" key={i}>{p.e}</div>
+      <div className="story-pic" key={i}><Emoji e={p.e} /></div>
       <p className="story-text">{p.text[lang]}</p>
       <div className="row">
         {i > 0 && <button className="btn" onClick={() => setI(i - 1)}>←</button>}
-        <button className="icon-btn" onClick={() => speak(p.text[lang], lang)}>🔊</button>
+        <button className="icon-btn" aria-label={lang === 'kk' ? 'Тыңдау' : 'Послушать'} onClick={() => speak(p.text[lang], lang)}><Icon name="sound" size={22} /></button>
         {i + 1 < config.pages.length
           ? <button className="btn primary" onClick={() => setI(i + 1)}>→</button>
           : <button className="btn primary" onClick={() => onDone({ correct: 1, total: 1 })}>{t(lang, 'done')}</button>}
@@ -135,7 +138,7 @@ export function Schedule({ config, lang, onDone }: EngineProps<ScheduleConfig>) 
               if (!checked.includes(k)) chime();
               setChecked(c);
             }}>
-              <span className="sched-e">{LEX[w].e}</span>
+              <Pic w={w} className="sched-e" />
               <span>{LEX[w][lang]}</span>
               <span className="check">{checked.includes(k) ? '✓' : ''}</span>
             </li>
@@ -149,7 +152,7 @@ export function Schedule({ config, lang, onDone }: EngineProps<ScheduleConfig>) 
     const pickRow = (list: WordKey[], cur: WordKey | null, set: (w: WordKey) => void) => (
       <div className="pick-row">
         {list.map((w) => (
-          <button key={w} className={`chip ${cur === w ? 'sel' : ''}`} onClick={() => set(w)}>{LEX[w].e} {LEX[w][lang]}</button>
+          <button key={w} className={`chip ${cur === w ? 'sel' : ''}`} onClick={() => set(w)}><Pic w={w} /> {LEX[w][lang]}</button>
         ))}
       </div>
     );
@@ -159,13 +162,13 @@ export function Schedule({ config, lang, onDone }: EngineProps<ScheduleConfig>) 
         <div className="ft">
           <div className={`ft-box ${firstDone ? 'done' : ''}`}>
             <small>{lang === 'kk' ? 'Алдымен' : 'Сначала'}</small>
-            <span className="ft-e">{first ? LEX[first].e : '❔'}</span>
+            {first ? <Pic w={first} className="ft-e" /> : <Emoji e="❔" className="ft-e" />}
             <span>{first ? LEX[first][lang] : ''}</span>
           </div>
           <span className="ft-arrow">→</span>
           <div className="ft-box">
             <small>{lang === 'kk' ? 'Содан кейін' : 'Потом'}</small>
-            <span className="ft-e">{then ? LEX[then].e : '❔'}</span>
+            {then ? <Pic w={then} className="ft-e" /> : <Emoji e="❔" className="ft-e" />}
             <span>{then ? LEX[then][lang] : ''}</span>
           </div>
         </div>
@@ -205,7 +208,7 @@ export function Schedule({ config, lang, onDone }: EngineProps<ScheduleConfig>) 
       <Prompt text={config.prompt[lang]} lang={lang} />
       <Dots total={config.steps.length} done={step} />
       <div className="step-card" key={step}>
-        <span className="step-e">{s.e}</span>
+        <Emoji e={s.e} className="step-e" />
         <p>{s.text[lang]}</p>
       </div>
       {config.timerSec && step === config.steps.length - 1 && (
@@ -215,7 +218,7 @@ export function Schedule({ config, lang, onDone }: EngineProps<ScheduleConfig>) 
         </>
       )}
       <div className="row">
-        <button className="icon-btn" onClick={() => speak(s.text[lang], lang)}>🔊</button>
+        <button className="icon-btn" aria-label={lang === 'kk' ? 'Тыңдау' : 'Послушать'} onClick={() => speak(s.text[lang], lang)}><Icon name="sound" size={22} /></button>
         {step + 1 < config.steps.length
           ? <button className="btn primary" onClick={() => { chime(); setStep(step + 1); }}>✓</button>
           : <button className="btn primary" onClick={() => onDone({ correct: 1, total: 1 })}>{t(lang, 'done')}</button>}
@@ -256,7 +259,7 @@ export function Task({ config, lang, onDone }: EngineProps<TaskConfig>) {
             if (!done.includes(k)) chime();
             setDone(done.includes(k) ? done.filter((x) => x !== k) : [...done, k]);
           }}>
-            <span className="sched-e">{s.e}</span>
+            <Emoji e={s.e} className="sched-e" />
             <span>{s.text[lang]}</span>
             <span className="check">{done.includes(k) ? '✓' : ''}</span>
           </li>
@@ -330,7 +333,7 @@ export function Checkin({ config, lang, onDone }: EngineProps<CheckinConfig>) {
           {config.options.map((op, k) => (
             <button key={k} className={`option mood ${picked === k ? 'sel' : ''}`} style={op.color ? { background: op.color } : undefined}
               onClick={() => { setPicked(k); speak(op.label[lang], lang); }}>
-              <span className="mood-e">{op.e}</span>
+              <Emoji e={op.e} className="mood-e" />
               <span className="pic-label">{op.label[lang]}</span>
             </button>
           ))}

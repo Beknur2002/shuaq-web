@@ -7,12 +7,15 @@ import { t } from '../i18n';
 import { levelFor } from '../program';
 import { useStore } from '../store';
 import type { Result } from '../types';
+import { Icon } from '../ui/Icon';
+import { Mark } from '../ui/kit';
 
 /** Кнопка, которую нужно удерживать 3 секунды: ребёнок случайно не выйдет из занятия. */
-export function HoldButton({ label, hint, onHold, ms = 3000 }: { label: string; hint: string; onHold: () => void; ms?: number }) {
+export function HoldButton({ label, short, hint, onHold, ms = 3000 }: { label: string; short?: string; hint: string; onHold: () => void; ms?: number }) {
   const [p, setP] = useState(0);
   const timer = useRef<number | null>(null);
   const start = () => {
+    if (timer.current) return; // второй палец не запускает второй отсчёт
     const t0 = Date.now();
     timer.current = window.setInterval(() => {
       const v = (Date.now() - t0) / ms;
@@ -29,10 +32,27 @@ export function HoldButton({ label, hint, onHold, ms = 3000 }: { label: string; 
     setP(0);
   };
   useEffect(() => stop, []);
+  // На телефоне палец «захватывает» кнопку: долгое нажатие не превращается в прокрутку и не сбрасывает отсчёт.
+  // Уход курсора с кнопки отменяет удержание только для мыши.
   return (
-    <button className="hold-btn" onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onContextMenu={(e) => e.preventDefault()} aria-label={label}>
+    <button
+      className="hold-btn"
+      onPointerDown={(e) => {
+        try {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        } catch {
+          // захват недоступен — удержание всё равно работает
+        }
+        start();
+      }}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && stop()}
+      onContextMenu={(e) => e.preventDefault()}
+      aria-label={label}
+    >
       <span className="hold-fill" style={{ width: `${p * 100}%` }} />
-      <span className="hold-text">🔒 {p > 0 ? hint : label}</span>
+      <span className="hold-text"><Icon name="lock" size={16} />{p > 0 ? hint : short ?? label}</span>
     </button>
   );
 }
@@ -82,15 +102,21 @@ export function Play({ ids, onExit }: { ids: string[]; onExit: () => void }) {
     onExit();
   };
 
-  if (!card) return null;
+  // пустое занятие (например, все карточки закрыты) — не оставляем ребёнка на пустом экране
+  if (!card)
+    return (
+      <div className="play">
+        <div className="play-body"><div className="calm"><Mark size={96} /><button className="btn primary big" onClick={onExit}>{t(lang, 'finish')}</button></div></div>
+      </div>
+    );
   const Engine = ENGINES[card.engine];
 
   return (
     <div className="play">
       <header className="play-top">
-        <HoldButton label={t(lang, 'parentExit')} hint={t(lang, 'holdToExit')} onHold={stopEarly} />
-        <span className="play-step">{idx + 1} / {ids.length}</span>
-        {phase === 'play' && <button className="hard-btn" onClick={() => setPhase('calm')}>✋ {t(childLang, 'hard')}</button>}
+        <HoldButton label={t(lang, 'parentExit')} short={t(lang, 'exitShort')} hint={t(lang, 'holdToExit')} onHold={stopEarly} />
+        <span className="play-progress" aria-label={`${idx + 1} / ${ids.length}`}>{ids.map((_, k) => <i key={k} className={k < idx ? 'on' : k === idx ? 'cur' : ''} />)}</span>
+        {phase === 'play' && <button className="hard-btn" onClick={() => setPhase('calm')}><Icon name="hand" size={22} />{t(childLang, 'hard')}</button>}
       </header>
 
       <div className="play-body">
@@ -102,7 +128,7 @@ export function Play({ ids, onExit }: { ids: string[]; onExit: () => void }) {
         )}
 
         {phase === 'praise' && (
-          <div className="praise"><span>🌟</span><h2>{t(childLang, 'wellDone')}</h2></div>
+          <div className="praise"><Mark size={96} /><h2>{t(childLang, 'wellDone')}</h2></div>
         )}
 
         {phase === 'calm' && (
@@ -127,7 +153,7 @@ export function Play({ ids, onExit }: { ids: string[]; onExit: () => void }) {
 
         {phase === 'end' && (
           <div className="calm">
-            <span className="big-e">☀️</span>
+            <Mark size={96} />
             <h2>{t(childLang, 'wellDone')}</h2>
             <p>{card.transfer?.[lang]}</p>
             <button className="btn primary big" onClick={onExit}>{t(lang, 'finish')}</button>

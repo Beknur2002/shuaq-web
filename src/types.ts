@@ -67,7 +67,19 @@ export interface ChildProfile {
   interest: 'animals' | 'transport' | 'space' | 'food' | 'other';
   levels: Record<string, Level>;
   log: SessionLog[];
+  /** Программа на 4 недели по целям (Plus). */
+  program?: GoalProgram;
+  /** Мини-курсы для родителя: id курса → номера пройденных шагов. */
+  courses?: Record<string, number[]>;
   createdAt: string;
+}
+
+/** Программа на 4 недели: недели 1–3 — по направлению, неделя 4 — закрепление. */
+export interface GoalProgram {
+  /** Дата начала, YYYY-MM-DD. */
+  startedAt: string;
+  /** Направления недель 1–3. */
+  dirs: Dir[];
 }
 
 export interface Settings {
@@ -81,6 +93,8 @@ export interface Settings {
 
 export interface AppState {
   consentAt: string | null;
+  /** Доступ к Plus, как его выдал сервер (появится на этапе C). */
+  access?: import('./access').Access;
   settings: Settings;
   children: ChildProfile[];
   activeChildId: string | null;

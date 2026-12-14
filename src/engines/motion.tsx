@@ -2,6 +2,15 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from '
 import { chime } from '../feedback';
 import { LEX, type WordKey } from '../lexicon';
 import type { EngineProps, L10n } from '../types';
+import { Emoji, emojiSrc } from '../ui/Emoji';
+
+/** Эмодзи-картинка внутри SVG (по центру точки). */
+function SvgEmoji({ e, x, y, size, opacity = 1 }: { e: string; x: number; y: number; size: number; opacity?: number }) {
+  const src = emojiSrc(e);
+  return src
+    ? <image href={src} x={x - size / 2} y={y - size / 2} width={size} height={size} opacity={opacity} />
+    : <text x={x} y={y + size * 0.35} fontSize={size * 0.85} textAnchor="middle" opacity={opacity}>{e}</text>;
+}
 import { Dots, Prompt } from './common';
 
 /* ───────────── G06 Стоп — Иди ───────────── */
@@ -180,8 +189,8 @@ export function PathTrace({ config, lang, onDone }: EngineProps<PathConfig>) {
           ? pts.filter((_, k) => k % 8 === 0).map((p, k) => <circle key={k} cx={p[0]} cy={p[1]} r="3" fill="var(--ink-soft)" />)
           : <path d={d} fill="none" stroke="var(--ink-soft)" strokeWidth="2" strokeDasharray="5 6" />}
         <path d={pts.slice(0, prog + 1).map((p, k) => `${k ? 'L' : 'M'}${p[0]} ${p[1]}`).join('')} fill="none" stroke="var(--accent)" strokeWidth="6" strokeLinecap="round" />
-        <text x={pts[pts.length - 1][0]} y={pts[pts.length - 1][1] + 8} fontSize="22" textAnchor="middle">🏁</text>
-        <text x={rx} y={ry + 9} fontSize="26" textAnchor="middle" style={{ opacity: off ? 0.5 : 1 }}>{rider}</text>
+        <SvgEmoji e="🏁" x={pts[pts.length - 1][0]} y={pts[pts.length - 1][1]} size={24} />
+        <SvgEmoji e={rider} x={rx} y={ry} size={30} opacity={off ? 0.5 : 1} />
       </svg>
     </div>
   );
@@ -364,7 +373,7 @@ export function CauseEffect({ config, lang, onDone }: EngineProps<CauseConfig>) 
                 setCount((c) => c + 1);
               }}
             >
-              <span>{LEX[w].e}</span>
+              <Emoji e={LEX[w].e} />
             </button>
           ))}
         </div>

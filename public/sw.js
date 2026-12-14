@@ -1,9 +1,16 @@
 // Простой офлайн-кэш: сначала сеть, при ошибке — кэш.
-const CACHE = 'shuaq-v1';
+const CACHE = 'shuaq-v3';
 // Пути считаются от папки, где лежит sw.js: так сайт работает и в корне домена, и в /shuaq-web/ на GitHub Pages.
 const BASE = new URL('./', self.location).pathname;
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([BASE, BASE + 'index.html', BASE + 'manifest.webmanifest', BASE + 'icon.svg'])));
+  // картинки (public/emoji) кэшируем сразу: занятия должны работать без интернета
+  e.waitUntil(caches.open(CACHE).then(async (c) => {
+    await c.addAll([BASE, BASE + 'index.html', BASE + 'manifest.webmanifest', BASE + 'icon.svg']);
+    try {
+      const list = await (await fetch(BASE + 'emoji/list.json')).json();
+      await c.addAll(list.map((f) => BASE + 'emoji/' + f));
+    } catch { /* без сети — докэшируются при показе */ }
+  }));
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
